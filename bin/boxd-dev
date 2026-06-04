@@ -1,0 +1,7 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "boxd"
+require "boxd/dev_command"
+
+Boxd::DevCommand.new(ARGV).run

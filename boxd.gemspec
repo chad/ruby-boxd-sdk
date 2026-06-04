@@ -32,11 +32,14 @@ Gem::Specification.new do |spec|
 
   spec.files = Dir[
     "lib/**/*.rb",
+    "bin/boxd-dev",
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
     "boxd.gemspec",
   ]
+  spec.bindir       = "bin"
+  spec.executables  = ["boxd-dev"]
   spec.require_paths = ["lib"]
 
   spec.add_development_dependency "rspec", "~> 3.13"

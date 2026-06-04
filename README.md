@@ -48,6 +48,30 @@ boxd login
 
 That's the whole setup. The gem reads your CLI credentials automatically; no API keys to wrangle unless you want to pin one explicitly (`Boxd::Compute.new(api_key: "bxd_…")`).
 
+## `boxd-dev` — the one-liner dev box
+
+Installing the gem also drops a `boxd-dev` binary on your `$PATH`. Give it a GitHub repo and you're in a tmux session with the repo cloned, deps installed, and Claude one keystroke away:
+
+```bash
+boxd-dev chad/phoenix                            # `owner/repo` shorthand → GitHub
+boxd-dev https://github.com/chad/phoenix.git     # any HTTPS clone URL
+boxd-dev git@github.com:chad/phoenix.git         # SSH-style remotes
+boxd-dev https://gitlab.com/group/proj           # other forges work too
+boxd-dev                                         # no arg → connects to your default dev VM
+```
+
+What it actually does, end to end:
+
+1. Confirms the repo exists (via `gh repo view` for GitHub).
+2. Forks your golden VM into a per-repo box (`dev-<repo>`), in ~160 ms — or resumes the existing one if you've used it before.
+3. Ensures a persistent tmux session named `dev` is running.
+4. If the repo isn't cloned yet, kicks off `/usr/local/bin/dev-bootstrap` inside that tmux session — clones the repo and runs the project's setup script (or falls back to ecosystem defaults: `npm install`, `cargo fetch`, `mix deps.get`, `bundle install`, `uv sync`, etc.).
+5. SSHes you straight into the tmux session so you see the bootstrap happen live, then land at a shell in the repo directory.
+
+Subsequent runs against the same repo skip steps 1–4 and just attach. Suspended VMs cost ~$0 and resume in sub-millisecond; you can keep one per project indefinitely.
+
+Want it as `boxd dev <repo>` instead of `boxd-dev`? When boxd's CLI grows git/`gh`-style plugin autoload (it doesn't today), no code change here — same binary becomes the subcommand.
+
 ---
 
 ## A 15-minute tutorial, in five steps
