@@ -48,7 +48,9 @@ boxd login
 
 That's the whole setup. The gem reads your CLI credentials automatically; no API keys to wrangle unless you want to pin one explicitly (`Boxd::Compute.new(api_key: "bxd_…")`).
 
-## `boxd-dev` — the one-liner dev box
+<a id="boxd-dev"></a>
+
+## boxd-dev — a one-liner dev box for any GitHub or GitLab repo
 
 Installing the gem also drops a `boxd-dev` binary on your `$PATH`. Give it a GitHub repo and you're in a tmux session with the repo cloned, deps installed, and Claude one keystroke away:
 
