@@ -1,0 +1,11 @@
+*.gem
+.bundle/
+vendor/
+Gemfile.lock
+pkg/
+tmp/
+.rspec_status
+.DS_Store
+*.log
+.env
+.env.*
