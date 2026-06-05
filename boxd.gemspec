@@ -32,6 +32,7 @@ Gem::Specification.new do |spec|
 
   spec.files = Dir[
     "lib/**/*.rb",
+    "lib/boxd/dev_bootstrap.sh",
     "bin/boxd-dev",
     "README.md",
     "LICENSE",

@@ -20,15 +20,36 @@ module Boxd
   #   <bare VM name>                                # connect to existing
   class DevCommand
     GOLDEN_DEFAULT = "dev-golden"
-    BOOTSTRAP_PATH = "/usr/local/bin/dev-bootstrap"
+    BOOTSTRAP_LOCAL = File.expand_path("dev_bootstrap.sh", __dir__)
+    BOOTSTRAP_REMOTE = "/tmp/dev-bootstrap"
 
     def initialize(argv)
       @argv = argv
     end
 
     def run
-      arg = @argv.first || ENV["BOXD_DEV_VM"] || "dev-chad"
+      do_run
+    rescue Boxd::CLIMissingError => e
+      warn e.message
+      exit 1
+    rescue Boxd::AuthenticationError
+      warn <<~MSG
+        boxd-dev: you're not logged in to boxd yet.
 
+          Run:  boxd login
+
+        (or set BOXD_TOKEN to a long-lived API key from `boxd keys create`)
+      MSG
+      exit 1
+    rescue Boxd::Error => e
+      warn "boxd-dev: #{e.message}"
+      exit 1
+    end
+
+    private
+
+    def do_run
+      arg = @argv.first || ENV["BOXD_DEV_VM"] || "dev-chad"
       repo = parse_repo(arg)
       vm   = repo ? "dev-#{repo[:slug]}" : arg
       golden = ENV.fetch("BOXD_GOLDEN", GOLDEN_DEFAULT)
@@ -40,8 +61,6 @@ module Boxd
       prep_tmux(box, repo)
       exec_attach(box)
     end
-
-    private
 
     # ---- repo reference parsing ------------------------------------------
 
@@ -76,7 +95,14 @@ module Boxd
       return unless repo[:host] == "github.com"
 
       unless system("command -v gh > /dev/null 2>&1")
-        warn "boxd-dev: gh CLI not found; skipping repo existence check"
+        warn "boxd-dev: gh CLI not installed; skipping repo preflight check."
+        warn "  install for better errors: brew install gh && gh auth login"
+        return
+      end
+
+      unless system("gh auth status > /dev/null 2>&1")
+        warn "boxd-dev: gh not authenticated; skipping repo preflight check."
+        warn "  authenticate for better errors: gh auth login"
         return
       end
 
@@ -101,8 +127,9 @@ module Boxd
       end
 
       unless compute.boxes.find(golden)
-        warn "boxd-dev: golden VM '#{golden}' is missing (set BOXD_GOLDEN to override)"
-        exit 1
+        warn "boxd-dev: golden VM '#{golden}' doesn't exist yet — creating it..."
+        compute.boxes.create(name: golden, auto_suspend_timeout: 0)
+        warn "boxd-dev: created #{golden} (vanilla VM; bake setup into it later if you want)."
       end
 
       warn "boxd-dev: forking #{golden} → #{vm} (#{repo[:display]})..."
@@ -112,9 +139,15 @@ module Boxd
     # ---- tmux + bootstrap ------------------------------------------------
 
     # Ensure the persistent tmux session "dev" exists on the box. If a
-    # repo arg was given and the clone isn't there yet, kick off the
-    # bootstrap script in pane 0 so the attaching shell sees the build live.
+    # repo arg was given and the clone isn't there yet, upload the bundled
+    # bootstrap script and kick it off inside pane 0 — the attaching shell
+    # shows the build live and lands at a shell in the repo dir.
     def prep_tmux(box, repo)
+      # Upload the gem's bootstrap script on every run so it always tracks the
+      # gem version (cheap idempotent write).
+      box.write_file(BOOTSTRAP_REMOTE, File.read(BOOTSTRAP_LOCAL))
+      box.exec(["chmod", "+x", BOOTSTRAP_REMOTE])
+
       script = +<<~SH
         set -e
         if ! tmux has-session -t dev 2>/dev/null; then
@@ -124,7 +157,7 @@ module Boxd
       if repo
         script << <<~SH
           if [ ! -d "$HOME/#{repo[:repo]}" ]; then
-            tmux send-keys -t dev "REPO_URL='#{repo[:clone_url]}' REPO_NAME='#{repo[:repo]}' #{BOOTSTRAP_PATH} && cd ~/#{repo[:repo]}" Enter
+            tmux send-keys -t dev "REPO_URL='#{repo[:clone_url]}' REPO_NAME='#{repo[:repo]}' #{BOOTSTRAP_REMOTE} && cd ~/#{repo[:repo]}" Enter
           else
             tmux send-keys -t dev "cd ~/#{repo[:repo]}" Enter
           fi

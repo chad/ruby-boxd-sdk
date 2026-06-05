@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.1 — 2026-06-04
+
+First-run UX fixes for `boxd-dev`:
+
+- Top-level rescue prints a clear "Run `boxd login`" message instead of a
+  stack trace when the user isn't authenticated.
+- Auto-creates the golden VM if it doesn't exist yet, so `boxd-dev owner/repo`
+  works on a fresh boxd account with no prior setup.
+- Bundles the per-repo bootstrap script inside the gem (`lib/boxd/dev_bootstrap.sh`)
+  and uploads it to each fork at runtime — no dependency on a pre-baked golden.
+- Better handling of missing/unauthenticated `gh` CLI: skip the preflight
+  check instead of failing, and tell the user how to get the better errors back.
+
 ## 0.1.0 — 2026-06-04
 
 Initial release. CLI-backed v0.
